@@ -2,6 +2,7 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import './App.css';
 import { useEffect, useState } from 'react';
+import { Routes, Route } from 'react-router-dom';
 
 const API = 'http://localhost:5000';
 
@@ -34,6 +35,10 @@ const [inquiryReply, setInquiryReply] = useState({});
   const [currentUser, setCurrentUser] = useState(null);
   const [favoriteProperties, setFavoriteProperties] = useState([]);
   const [showFavorites, setShowFavorites] = useState(false);
+  const [compareIds, setCompareIds] = useState([]);
+const [compareData, setCompareData] = useState([]);
+const [showCompare, setShowCompare] = useState(false);
+  const [showAdminDashboard, setShowAdminDashboard] = useState(false);
   // ROLE-BASED ACCESS
 const userRole = String(currentUser?.role || '').toLowerCase();
 
@@ -745,6 +750,65 @@ body: formData
     }
   };
 
+const [dashboardData, setDashboardData] = useState(null);
+
+const loadAdminDashboard = async () => {
+  try {
+    const response = await fetch(`${API}/admin/dashboard`, {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem('nestoraToken')}`
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || 'Dashboard loading failed');
+    }
+
+    setDashboardData(data);
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
+const toggleCompare = (propertyId) => {
+  setCompareIds(prev => {
+    if (prev.includes(propertyId)) {
+      return prev.filter(id => id !== propertyId);
+    }
+
+    if (prev.length >= 3) {
+      alert('You can compare maximum 3 properties.');
+      return prev;
+    }
+
+    return [...prev, propertyId];
+  });
+};
+
+const loadCompare = async () => {
+  if (compareIds.length < 2) {
+    alert('Please select at least 2 properties.');
+    return;
+  }
+
+  try {
+    const ids = compareIds.join(',');
+    const response = await fetch(`${API}/properties/compare?ids=${ids}`);
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || 'Comparison failed.');
+    }
+
+    setCompareData(data);
+    setShowCompare(true);
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
   const openAddForm = () => {
     resetPropertyForm();
     setShowForm(true);
@@ -755,8 +819,10 @@ body: formData
     resetPropertyForm();
   };
 
-  return (
-    <div className="website">
+ return (
+  <Routes>
+    <Route path="/" element={
+      <div className="website">
 
       {/* NAVBAR */}
       <header className="navbar">
@@ -797,6 +863,19 @@ body: formData
               openFavorites();
             }
           }}>Favorites</a>
+          {userRole === 'admin' && (
+  <a
+    href="#admin-dashboard"
+    onClick={() => {
+      setShowAdminDashboard(true);
+      loadAdminDashboard();
+      setShowFavorites(false);
+      setMenuOpen(false);
+    }}
+  >
+    Admin Dashboard
+  </a>
+)}
           <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
           <a href="#services" onClick={() => setMenuOpen(false)}>Services</a>
           <a href="#contact" onClick={() => setMenuOpen(false)}>Contact</a>
@@ -833,6 +912,69 @@ body: formData
           )}
         </nav>
       </header>
+
+{/* ADMIN DASHBOARD */}
+{showAdminDashboard && userRole === 'admin' && (
+  <section className="admin-dashboard" id="admin-dashboard">
+    <h2>Admin Dashboard</h2>
+    <p>Welcome to Nestora Admin Panel</p>
+
+    {dashboardData ? (
+      <>
+        <div className="dashboard-cards">
+          <div className="dashboard-card">
+            <h3>Total Properties</h3>
+            <h2>{dashboardData.properties?.total_properties || 0}</h2>
+          </div>
+
+          <div className="dashboard-card">
+            <h3>Pending Properties</h3>
+            <h2>{dashboardData.properties?.pending_properties || 0}</h2>
+          </div>
+
+          <div className="dashboard-card">
+            <h3>Approved Properties</h3>
+            <h2>{dashboardData.properties?.approved_properties || 0}</h2>
+          </div>
+
+          <div className="dashboard-card">
+            <h3>Rejected Properties</h3>
+            <h2>{dashboardData.properties?.rejected_properties || 0}</h2>
+          </div>
+
+          <div className="dashboard-card">
+            <h3>Total Users</h3>
+            <h2>{dashboardData.total_users || 0}</h2>
+          </div>
+        </div>
+
+        <h3>Properties by City</h3>
+        {dashboardData.properties_by_city?.map((item, index) => (
+          <p key={index}>
+            City ID {item.city_id}: {item.total} properties
+          </p>
+        ))}
+
+        <h3>Properties by Purpose</h3>
+        {dashboardData.properties_by_purpose?.map((item, index) => (
+          <p key={index}>
+            {item.purpose}: {item.total} properties
+          </p>
+        ))}
+      </>
+    ) : (
+      <p>Loading dashboard...</p>
+    )}
+
+    <button
+      type="button"
+      onClick={() => setShowAdminDashboard(false)}
+    >
+      Close Dashboard
+    </button>
+  </section>
+)}
+
 
       {/* LOGIN / SIGNUP FORM */}
       {showAuth && (
@@ -1332,6 +1474,43 @@ body: formData
 
         {/* PROPERTY CARDS */}
         <div className="property-layout">
+          {compareIds.length > 0 && (
+  <div className="compare-bar">
+    <span>{compareIds.length} properties selected</span>
+    <button type="button" onClick={loadCompare}>
+      Compare Now
+    </button>
+    <button type="button" onClick={() => setCompareIds([])}>
+      Clear
+    </button>
+  </div>
+)}
+
+{showCompare && (
+  <section className="compare-results">
+    <h2>Property Comparison</h2>
+
+    <div className="compare-grid">
+      {compareData.map(property => (
+        <div className="compare-card" key={property.id}>
+          <h3>{property.title}</h3>
+          <p><strong>Price:</strong> {property.price}</p>
+          <p><strong>Type:</strong> {property.property_type}</p>
+          <p><strong>Location:</strong> {property.address}</p>
+          <p><strong>Bedrooms:</strong> {property.bedrooms}</p>
+          <p><strong>Bathrooms:</strong> {property.bathrooms}</p>
+          <p><strong>Area:</strong> {property.area} {property.area_unit}</p>
+          <p><strong>Purpose:</strong> {property.purpose}</p>
+        </div>
+      ))}
+    </div>
+
+    <button type="button" onClick={() => setShowCompare(false)}>
+      Close Comparison
+    </button>
+  </section>
+)}
+
           <div className="property-grid">
             {paginatedProperties.map(property => (
               <div
@@ -1371,6 +1550,17 @@ body: formData
                   </p>
 
                   <p>Area: {property.area} {property.area_unit}</p>
+                  <button
+  type="button"
+  onClick={e => {
+    e.stopPropagation();
+    toggleCompare(property.id);
+  }}
+>
+  {compareIds.includes(property.id)
+    ? '✓ Selected'
+    : 'Compare'}
+</button>
 
                   {canManageProperties && (
   <>
@@ -1786,8 +1976,20 @@ body: formData
       {/* FOOTER */}
       <footer>
         © 2026 Nestora. All Rights Reserved.
-      </footer>
-    </div>
+          </footer>
+      </div>
+    } />
+
+    <Route
+      path="*"
+      element={
+        <div className="website">
+          <h1>404 - Page Not Found</h1>
+          <a href="/">Go Home</a>
+        </div>
+      }
+    />
+  </Routes>
   );
 }
 
