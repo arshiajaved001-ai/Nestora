@@ -1,0 +1,200 @@
+{
+  "info": {
+    "_postman_id": "e0ad1a9e-be85-4f75-90e0-bc5b8d8d7b0e",
+    "name": "Nestora API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "60722899",
+    "_collection_link": "https://go.postman.co/collection/60722899-e0ad1a9e-be85-4f75-90e0-bc5b8d8d7b0e?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Get All Cities.",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:5000/cities",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "5000",
+          "path": [
+            "cities"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get All Properties",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": ""
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "User Signup",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": ""
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "User Login",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"email\": \"testbuyer@example.com\",\r\n  \"password\": \"Test123456\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:5000/login",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "5000",
+          "path": [
+            "login"
+          ]
+        }
+      },
+      "response": [
+        {
+          "name": "User Login",
+          "originalRequest": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"email\": \"testbuyer@example.com\",\r\n  \"password\": \"Test123456\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:5000/login",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "5000",
+              "path": [
+                "login"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "X-Powered-By",
+              "value": "Express"
+            },
+            {
+              "key": "Access-Control-Allow-Origin",
+              "value": "*"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            },
+            {
+              "key": "Content-Length",
+              "value": "280"
+            },
+            {
+              "key": "ETag",
+              "value": "W/\"118-whdU0/jxV4azMhBpc/VGywTxTlc\""
+            },
+            {
+              "key": "Date",
+              "value": "Sun, 13 Dec 2026 13:23:09 GMT"
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "key": "Keep-Alive",
+              "value": "timeout=5"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"message\": \"Login successful!\",\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6NCwicm9sZSI6InVzZXIiLCJpYXQiOjE3OTcxNjgxODksImV4cCI6MTc5NzI1NDU4OX0.bQz8mp3L1BzJIhbQSdGLuRN5KUJwqMXF1FNo25Vw1QQ\",\n  \"user\": {\n    \"id\": 4,\n    \"name\": \"Test Buyer\",\n    \"email\": \"testbuyer@example.com\",\n    \"role\": \"user\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get Property Images",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:5000/properties/2/images",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "5000",
+          "path": [
+            "properties",
+            "2",
+            "images"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Property Amenities",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:5000/properties/2/amenities",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "5000",
+          "path": [
+            "properties",
+            "2",
+            "amenities"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Send Property Inquiry",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": ""
+        }
+      },
+      "response": []
+    }
+  ]
+}

@@ -1,4 +1,5 @@
-
+import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
 import './App.css';
 import { useEffect, useState } from 'react';
 
@@ -10,7 +11,19 @@ function App() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState('');
   const [selectedPrice, setSelectedPrice] = useState('');
+  const [selectedBeds, setSelectedBeds] = useState('');
+  const [sortOrder, setSortOrder] = useState('');
+const [currentPage, setCurrentPage] = useState(1);
+const propertiesPerPage = 6;
+  const [showFilters, setShowFilters] = useState(false);
+const [selectedPurpose, setSelectedPurpose] = useState('');
   const [selectedProperty, setSelectedProperty] = useState(null);
+  const [mapPosition, setMapPosition] = useState(null);
+  const [inquiryMessage, setInquiryMessage] = useState('');
+  const [agentInquiries, setAgentInquiries] = useState([]);
+  const [myListings, setMyListings] = useState([]);
+  const [myInquiries, setMyInquiries] = useState([]);
+const [inquiryReply, setInquiryReply] = useState({});
   const [propertyAmenities, setPropertyAmenities] = useState([]);
   const [propertyImages, setPropertyImages] = useState([]);
   const [showForm, setShowForm] = useState(false);
@@ -21,6 +34,16 @@ function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [favoriteProperties, setFavoriteProperties] = useState([]);
   const [showFavorites, setShowFavorites] = useState(false);
+  // ROLE-BASED ACCESS
+const userRole = String(currentUser?.role || '').toLowerCase();
+
+const displayRole =
+  userRole === 'user' || userRole === ''
+    ? 'Buyer'
+    : userRole.charAt(0).toUpperCase() + userRole.slice(1);
+
+const canManageProperties =
+  userRole === 'admin' || userRole === 'agent';
 
   const [authData, setAuthData] = useState({
     name: '',
@@ -32,6 +55,7 @@ function App() {
     title: '',
     description: '',
     price: '',
+    purpose: 'Sale',
     property_type: 'House',
     address: '',
     city_id: 1,
@@ -79,25 +103,33 @@ function App() {
   });
 
   const loadProperties = async () => {
-    const response = await fetch(`${API}/properties`);
+  const params = new URLSearchParams();
 
-    if (!response.ok) {
-      throw new Error('Could not load properties.');
-    }
+  if (selectedPurpose) params.append('purpose', selectedPurpose);
+  if (searchTerm) params.append('location', searchTerm);
+  if (selectedType) params.append('property_type', selectedType);
+  if (selectedPrice) params.append('price', selectedPrice);
+  if (selectedBeds) params.append('beds', selectedBeds);
 
-    const data = await response.json();
-    setProperties(data.map(formatProperty));
-  };
+  const response = await fetch(
+    `${API}/properties?${params.toString()}`
+  );
 
-  useEffect(() => {
-    loadProperties().catch(error =>
-      console.log('Properties Error:', error)
-    );
-  }, []);
+  if (!response.ok) {
+    throw new Error('Could not load properties.');
+  }
+
+  const data = await response.json();
+  setProperties(data.map(formatProperty));
+};
 
   // LOAD FAVORITES FOR LOGGED-IN USER
   const loadFavorites = async (userId) => {
-    const response = await fetch(`${API}/favourites/${userId}`);
+   const response = await fetch(`${API}/favourites/${userId}`, {
+  headers: {
+    'Authorization': `Bearer ${localStorage.getItem('nestoraToken')}`
+  }
+});
 
     if (!response.ok) {
       throw new Error('Could not load favorites.');
@@ -128,12 +160,19 @@ function App() {
       if (isFavorite) {
         response = await fetch(
           `${API}/favourites/${currentUser.id}/${property.id}`,
-          { method: 'DELETE' }
+          { method: 'DELETE',
+            headers: {
+  'Authorization': `Bearer ${localStorage.getItem('nestoraToken')}`
+},
+           }
         );
       } else {
         response = await fetch(`${API}/favourites`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+  'Content-Type': 'application/json',
+  'Authorization': `Bearer ${localStorage.getItem('nestoraToken')}`
+},
           body: JSON.stringify({
             user_id: currentUser.id,
             property_id: property.id
@@ -153,6 +192,137 @@ function App() {
       alert(error.message);
     }
   };
+  // SEND PROPERTY INQUIRY
+const handleSendInquiry = async () => {
+  if (!currentUser) {
+    alert('Please login first!');
+    return;
+  }
+
+  if (!inquiryMessage.trim()) {
+    alert('Please enter your inquiry message.');
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API}/inquiries`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('nestoraToken')}`
+      },
+      body: JSON.stringify({
+        property_id: selectedProperty.id,
+        message: inquiryMessage
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || 'Inquiry failed.');
+    }
+
+    alert('Inquiry sent successfully!');
+    setInquiryMessage('');
+  } catch (error) {
+    alert(error.message);
+  }
+};
+// LOAD BUYER'S INQUIRIES
+const loadMyInquiries = async () => {
+  try {
+    const response = await fetch(`${API}/inquiries/my`, {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem('nestoraToken')}`
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || 'Could not load your inquiries.');
+    }
+
+    setMyInquiries(data);
+  } catch (error) {
+    alert(error.message);
+  }
+};
+// LOAD AGENT INQUIRIES
+const loadAgentInquiries = async () => {
+  try {
+    const response = await fetch(`${API}/inquiries/agent`, {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem('nestoraToken')}`
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || 'Could not load inquiries.');
+    }
+
+    setAgentInquiries(data);
+  } catch (error) {
+    alert(error.message);
+  }
+};
+// LOAD AGENT MY LISTINGS
+const loadMyListings = async () => {
+  try {
+    const response = await fetch(`${API}/my-listings`, {
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('nestoraToken')}`
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || 'Could not load your listings.');
+    }
+
+    setMyListings(data);
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
+
+// REPLY TO BUYER INQUIRY
+const handleReplyInquiry = async (inquiryId) => {
+  const reply = inquiryReply[inquiryId];
+
+  if (!reply || !reply.trim()) {
+    alert('Please write a reply first.');
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API}/inquiries/${inquiryId}/reply`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${localStorage.getItem('nestoraToken')}`
+      },
+      body: JSON.stringify({ reply })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || 'Could not send reply.');
+    }
+
+    alert('Reply sent successfully!');
+    setInquiryReply(prev => ({ ...prev, [inquiryId]: '' }));
+    loadAgentInquiries();
+  } catch (error) {
+    alert(error.message);
+  }
+};
 
   const openFavorites = () => {
     setShowFavorites(true);
@@ -179,8 +349,13 @@ function App() {
       (selectedPrice === 'under' && propertyPrice < 10000000) ||
       (selectedPrice === 'middle' && propertyPrice >= 10000000 && propertyPrice <= 50000000) ||
       (selectedPrice === 'above' && propertyPrice > 50000000);
+      const matchesBeds =
+  selectedBeds === '' ||
+  (selectedBeds === '5'
+    ? Number(property.bedrooms) >= 5
+    : Number(property.bedrooms) === Number(selectedBeds));
 
-    return matchesSearch && matchesType && matchesPrice;
+   return matchesSearch && matchesType && matchesPrice && matchesBeds;
   });
 
   const displayedProperties = showFavorites
@@ -188,7 +363,22 @@ function App() {
         favoriteProperties.some(item => String(item.id) === String(property.id))
       )
     : filteredProperties;
+const sortedProperties = [...displayedProperties].sort((a, b) => {
+  const priceA = Number(String(a.price).replace(/[^\d]/g, ''));
+  const priceB = Number(String(b.price).replace(/[^\d]/g, ''));
 
+  if (sortOrder === 'low') return priceA - priceB;
+  if (sortOrder === 'high') return priceB - priceA;
+
+  return 0;
+});
+
+const totalPages = Math.ceil(sortedProperties.length / propertiesPerPage);
+
+const paginatedProperties = sortedProperties.slice(
+  (currentPage - 1) * propertiesPerPage,
+  currentPage * propertiesPerPage
+);
   useEffect(() => {
     if (selectedProperty && selectedProperty.id) {
       fetch(`${API}/properties/${selectedProperty.id}/amenities`)
@@ -205,6 +395,32 @@ function App() {
       setPropertyImages([]);
     }
   }, [selectedProperty]);
+  // GET PROPERTY LOCATION FOR LEAFLET MAP
+useEffect(() => {
+  if (!selectedProperty) {
+    setMapPosition(null);
+    return;
+  }
+
+  const address = selectedProperty.location;
+
+  fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}`)
+    .then(response => response.json())
+    .then(data => {
+      if (data.length > 0) {
+        setMapPosition([
+          Number(data[0].lat),
+          Number(data[0].lon)
+        ]);
+      } else {
+        setMapPosition(null);
+      }
+    })
+    .catch(error => {
+      console.log('Map Location Error:', error);
+      setMapPosition(null);
+    });
+}, [selectedProperty]);
 
   const resetPropertyForm = () => {
     setNewProperty(emptyProperty);
@@ -223,7 +439,10 @@ function App() {
     try {
       const response = await fetch(`${API}/properties`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+  'Content-Type': 'application/json',
+  'Authorization': `Bearer ${localStorage.getItem('nestoraToken')}`
+},
         body: JSON.stringify({
           ...newProperty,
           area_unit: areaUnit
@@ -241,7 +460,10 @@ function App() {
           `${API}/properties/${data.id}/amenities`,
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+  'Content-Type': 'application/json',
+  'Authorization': `Bearer ${localStorage.getItem('nestoraToken')}`
+},
             body: JSON.stringify({ amenities: selectedAmenities })
           }
         );
@@ -260,8 +482,11 @@ function App() {
         const imageResponse = await fetch(
           `${API}/properties/${data.id}/images`,
           {
-            method: 'POST',
-            body: formData
+           method: 'POST',
+headers: {
+  'Authorization': `Bearer ${localStorage.getItem('nestoraToken')}`
+},
+body: formData
           }
         );
 
@@ -487,11 +712,29 @@ function App() {
       }
 
       if (authMode === 'reset') {
-        setAuthMode('login');
-      } else {
-        setCurrentUser(data.user);
-        await loadFavorites(data.user.id);
-      }
+  setAuthMode('login');
+} else {
+  const loggedInUser = {
+    ...data.user,
+    role:
+      String(data.user?.role || 'Buyer').toLowerCase() === 'user'
+        ? 'Buyer'
+        : (data.user?.role || 'Buyer')
+  };
+
+  setCurrentUser(loggedInUser);
+  if (data.token) {
+  localStorage.setItem('nestoraToken', data.token);
+}
+  setFavoriteProperties([]);
+
+  try {
+    await loadFavorites(loggedInUser.id);
+  } catch (error) {
+    console.log('Favorites Error:', error);
+    setFavoriteProperties([]);
+  }
+}
 
       setShowAuth(false);
       setAuthData({ name: '', email: '', password: '' });
@@ -724,36 +967,94 @@ function App() {
             your trusted real estate partner.
           </p>
 
-          <div className="search-box">
-            <input
-              type="text"
-              placeholder="Search by location..."
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-            />
+         
+<div className="search-box">
+  {!showFilters ? (
+    <button onClick={() => setShowFilters(true)}>
+      ⚙ Filter Properties
+    </button>
+  ) : (
+    <>
+      <h3>What are you looking for?</h3>
 
-            <select
-              value={selectedType}
-              onChange={e => setSelectedType(e.target.value)}
-            >
-              <option value="">All Property Types</option>
-              <option value="House">House</option>
-              <option value="Apartment">Apartment</option>
-              <option value="Plot">Plot</option>
-            </select>
+      <select
+        value={selectedPurpose}
+        onChange={e => setSelectedPurpose(e.target.value)}
+      >
+        <option value="">Select Purpose</option>
+        <option value="Sale">Buy</option>
+        <option value="Rent">Rent</option>
+      </select>
 
-            <select
-              value={selectedPrice}
-              onChange={e => setSelectedPrice(e.target.value)}
-            >
-              <option value="">All Price Ranges</option>
-              <option value="under">Under 1 Crore</option>
-              <option value="middle">1–5 Crore</option>
-              <option value="above">Above 5 Crore</option>
-            </select>
+      {selectedPurpose && (
+        <>
+          <input
+            type="text"
+            placeholder="Search by location..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+          />
 
-            <button>⌕ Search</button>
-          </div>
+          <select
+            value={selectedType}
+            onChange={e => setSelectedType(e.target.value)}
+          >
+            <option value="">All Property Types</option>
+            <option value="House">House</option>
+            <option value="Apartment">Apartment</option>
+            <option value="Plot">Plot</option>
+          </select>
+          <select
+  value={newProperty.purpose}
+  onChange={e => setNewProperty({
+    ...newProperty,
+    purpose: e.target.value
+  })}
+>
+  <option value="Sale">For Sale</option>
+  <option value="Rent">For Rent</option>
+</select>
+
+      <select
+  value={selectedPrice}
+  onChange={e => setSelectedPrice(e.target.value)}
+>
+  <option value="">All Price Ranges</option>
+  <option value="under">Under 1 Crore</option>
+  <option value="middle">1–5 Crore</option>
+  <option value="above">Above 5 Crore</option>
+</select>
+
+<select
+  value={selectedBeds}
+  onChange={e => setSelectedBeds(e.target.value)}
+>
+  <option value="">Any Bedrooms</option>
+  <option value="1">1 Bedroom</option>
+  <option value="2">2 Bedrooms</option>
+  <option value="3">3 Bedrooms</option>
+  <option value="4">4 Bedrooms</option>
+  <option value="5">5+ Bedrooms</option>
+</select>
+
+          <button onClick={loadProperties}>⌕ Search</button>
+        </>
+      )}
+
+      <button onClick={() => {
+        setShowFilters(false);
+        setSelectedPurpose('');
+        setSearchTerm('');
+        setSelectedType('');
+        setSelectedPrice('');
+        setSelectedBeds('');
+      }}>
+        Close Filters
+      </button>
+    </>
+  )}
+</div>
+
         </div>
       </section>
 
@@ -763,11 +1064,13 @@ function App() {
           <span></span>
           <h2>{showFavorites ? 'My Favorite Properties' : 'Featured Properties'}</h2>
           <span></span>
-          <button onClick={openAddForm}>+ Add Property</button>
+         {canManageProperties && (
+  <button onClick={openAddForm}>+ Add Property</button>
+)}
         </div>
 
         {/* ADD / EDIT PROPERTY FORM */}
-        {showForm && (
+        {showForm && canManageProperties && (
           <form
             className="property-form"
             onSubmit={editingPropertyId ? handleUpdateProperty : handleAddProperty}
@@ -819,7 +1122,16 @@ function App() {
               <option value="Apartment">Apartment</option>
               <option value="Plot">Plot</option>
             </select>
-
+<select
+  value={newProperty.purpose}
+  onChange={e => setNewProperty({
+    ...newProperty,
+    purpose: e.target.value
+  })}
+>
+  <option value="Sale">For Sale</option>
+  <option value="Rent">For Rent</option>
+</select>
             <input
               type="text"
               placeholder="Property Address"
@@ -1003,11 +1315,25 @@ function App() {
             </button>
           </form>
         )}
+        <div className="sorting-box">
+  <label>Sort By Price: </label>
+  <select
+    value={sortOrder}
+    onChange={e => {
+      setSortOrder(e.target.value);
+      setCurrentPage(1);
+    }}
+  >
+    <option value="">Default</option>
+    <option value="low">Low to High</option>
+    <option value="high">High to Low</option>
+  </select>
+</div>
 
         {/* PROPERTY CARDS */}
         <div className="property-layout">
           <div className="property-grid">
-            {displayedProperties.map(property => (
+            {paginatedProperties.map(property => (
               <div
                 className="property-card"
                 key={property.id}
@@ -1046,26 +1372,53 @@ function App() {
 
                   <p>Area: {property.area} {property.area_unit}</p>
 
-                  <button
-                    className="edit-button"
-                    onClick={e => handleEditProperty(property, e)}
-                  >
-                    Edit Property
-                  </button>
+                  {canManageProperties && (
+  <>
+    <button
+      type="button"
+      className="edit-button"
+      onClick={e => handleEditProperty(property, e)}
+    >
+      Edit Property
+    </button>
 
-                  <button
-                    className="delete-property-btn"
-                    onClick={e => {
-                      e.stopPropagation();
-                      handleDeleteProperty(property.id);
-                    }}
-                  >
-                    Delete Property
-                  </button>
+    <button
+      type="button"
+      className="delete-property-btn"
+      onClick={e => {
+        e.stopPropagation();
+        handleDeleteProperty(property.id);
+      }}
+    >
+      Delete Property
+    </button>
+  </>
+)}
                 </div>
               </div>
             ))}
           </div>
+          {totalPages > 1 && (
+  <div className="pagination">
+    <button
+      disabled={currentPage === 1}
+      onClick={() => setCurrentPage(currentPage - 1)}
+    >
+      Previous
+    </button>
+
+    <span>
+      Page {currentPage} of {totalPages}
+    </span>
+
+    <button
+      disabled={currentPage === totalPages}
+      onClick={() => setCurrentPage(currentPage + 1)}
+    >
+      Next
+    </button>
+  </div>
+)}
 
           {displayedProperties.length === 0 && (
             <p>
@@ -1084,14 +1437,23 @@ function App() {
               <p>Price: {selectedProperty.price}</p>
               <p>Location: {selectedProperty.location}</p>
 
-<a
-  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedProperty.location)}`}
-  target="_blank"
-  rel="noopener noreferrer"
-  className="map-link"
->
-  <span>📍</span> View on Map
-</a>
+{mapPosition ? (
+  <MapContainer
+    center={mapPosition}
+    zoom={15}
+    style={{ height: '300px', width: '100%', marginTop: '15px' }}
+  >
+    <TileLayer
+      attribution='&copy; OpenStreetMap contributors'
+      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+    />
+    <Marker position={mapPosition}>
+      <Popup>{selectedProperty.title}</Popup>
+    </Marker>
+  </MapContainer>
+) : (
+  <p>Loading property map...</p>
+)}
 
               <p>Type: {selectedProperty.type}</p>
               <p>Bedrooms: {selectedProperty.bedrooms}</p>
@@ -1139,6 +1501,21 @@ function App() {
                   </ul>
                 </div>
               )}
+{/* SEND INQUIRY */}
+<div className="inquiry-section">
+  <h3>Send Inquiry</h3>
+
+  <textarea
+    value={inquiryMessage}
+    onChange={(e) => setInquiryMessage(e.target.value)}
+    placeholder="Write your message about this property..."
+    rows="4"
+  />
+
+  <button onClick={handleSendInquiry}>
+    Send Inquiry
+  </button>
+</div>
 
               <button onClick={() => setSelectedProperty(null)}>
                 Close Details
@@ -1146,6 +1523,144 @@ function App() {
             </div>
           )}
         </div>
+        {/* AGENT INQUIRIES INBOX */}
+{currentUser &&
+  ['agent', 'admin'].includes(String(currentUser.role).toLowerCase()) && (
+    <section className="agent-inquiries">
+      <h2>Inquiries Inbox</h2>
+
+      <button onClick={loadAgentInquiries}>
+        View Buyer Inquiries
+      </button>
+
+      {agentInquiries.length === 0 ? (
+        <p>No inquiries loaded yet.</p>
+      ) : (
+        agentInquiries.map((inquiry) => (
+          <div className="inquiry-card" key={inquiry.id}>
+            <h3>{inquiry.property_title}</h3>
+            <p><strong>Buyer:</strong> {inquiry.buyer_name}</p>
+            <p><strong>Email:</strong> {inquiry.buyer_email}</p>
+            <p><strong>Message:</strong> {inquiry.message}</p>
+            <p><strong>Status:</strong> {inquiry.status}</p>
+
+            {inquiry.reply && (
+              <p><strong>Previous Reply:</strong> {inquiry.reply}</p>
+            )}
+
+            <textarea
+              value={inquiryReply[inquiry.id] || ''}
+              onChange={(e) =>
+                setInquiryReply(prev => ({
+                  ...prev,
+                  [inquiry.id]: e.target.value
+                }))
+              }
+              placeholder="Write your reply to buyer..."
+              rows="3"
+            />
+
+            <button onClick={() => handleReplyInquiry(inquiry.id)}>
+              Send Reply
+            </button>
+          </div>
+        ))
+      )}
+    </section>
+  )}
+  {/* BUYER MY INQUIRIES */}
+{currentUser && (
+  <section className="buyer-inquiries">
+    <h2>My Inquiries & Replies</h2>
+
+    <button onClick={loadMyInquiries}>
+      View My Inquiries
+    </button>
+
+    {myInquiries.map((inquiry) => (
+      <div className="inquiry-card" key={inquiry.id}>
+        <h3>{inquiry.property_title}</h3>
+
+        <p><strong>My Message:</strong> {inquiry.message}</p>
+
+        <p><strong>Status:</strong> {inquiry.status}</p>
+
+        <div className="agent-reply">
+          <strong>Agent's Reply:</strong>
+          <p>{inquiry.reply || 'Waiting for agent response...'}</p>
+        </div>
+      </div>
+    ))}
+  </section>
+)}
+{/* AGENT MY LISTINGS */}
+{currentUser &&
+  ['agent', 'admin'].includes(String(currentUser.role).toLowerCase()) && (
+    <section className="agent-inquiries">
+      <h2>My Listings</h2>
+
+      <button onClick={loadMyListings}>
+        View My Listings
+      </button>
+
+      {myListings.length === 0 ? (
+        <p>No listings loaded yet.</p>
+      ) : (
+        myListings.map((property) => (
+          <div className="inquiry-card" key={property.id}>
+            <h3>{property.title}</h3>
+            <p><strong>Price:</strong> PKR {Number(property.price).toLocaleString()}</p>
+            <p><strong>Type:</strong> {property.property_type}</p>
+            <p><strong>Address:</strong> {property.address}</p>
+            <p><strong>Property ID:</strong> {property.id}</p>
+            <p>
+  <strong>Status:</strong> {property.listing_status || 'Available'}
+</p>
+
+<select
+  value={property.listing_status || 'Available'}
+  onChange={async (e) => {
+    const newStatus = e.target.value;
+
+    try {
+      const response = await fetch(`${API}/properties/${property.id}/status`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('nestoraToken')}`
+        },
+        body: JSON.stringify({ listing_status: newStatus })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Status update failed.');
+      }
+
+      setMyListings(prev =>
+        prev.map(item =>
+          item.id === property.id
+            ? { ...item, listing_status: newStatus }
+            : item
+        )
+      );
+
+      alert('Property status updated!');
+    } catch (error) {
+      alert(error.message);
+    }
+  }}
+>
+  <option value="Available">Available</option>
+  <option value="Sold">Sold</option>
+  <option value="Rented">Rented</option>
+</select>
+          </div>
+        ))
+      )}
+    </section>
+  )}
 
         {/* SERVICES SECTION */}
         <section className="services" id="services">

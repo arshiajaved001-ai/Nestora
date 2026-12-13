@@ -4,6 +4,7 @@ const db = require('./db');
 const multer = require('multer');
 const path = require('path');
 const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
 const app = express();
@@ -23,6 +24,41 @@ const storage = multer.diskStorage({
 });
 
 const upload = multer({ storage: storage });
+// JWT AUTHENTICATION MIDDLEWARE
+const authenticateToken = (req, res, next) => {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+
+    if (!token) {
+        return res.status(401).json({
+            message: 'Access denied. Please login first.'
+        });
+    }
+
+    jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
+        if (err) {
+            return res.status(403).json({
+                message: 'Invalid or expired token.'
+            });
+        }
+
+        req.user = user;
+        next();
+    });
+};
+
+// ROLE AUTHORIZATION MIDDLEWARE
+const authorizeRoles = (...roles) => {
+    return (req, res, next) => {
+        if (!req.user || !roles.includes(String(req.user.role).toLowerCase())) {
+            return res.status(403).json({
+                message: 'You are not authorized to perform this action.'
+            });
+        }
+
+        next();
+    };
+};
 
 // MIDDLEWARE
 app.use(cors());
@@ -98,23 +134,25 @@ app.post('/signup', (req, res) => {
 });
 
 // ADD PROPERTY
-app.post('/properties', (req, res) => {
+app.post('/properties', authenticateToken, authorizeRoles('admin', 'agent'), (req, res) => {
     const {
-        title, description, price, property_type, address,
+       title, description, price, purpose, property_type, address,
         city_id, bedrooms, bathrooms, area, area_unit
     } = req.body;
 
+    const user_id = req.user.id;
+
     const sql = `
         INSERT INTO properties
-        (title, description, price, property_type, address,
-        city_id, bedrooms, bathrooms, area, area_unit)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (title, description, price, purpose, property_type, address,
+        city_id, bedrooms, bathrooms, area, area_unit, user_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     const values = [
-        title, description, Number(price), property_type, address,
+        title, description, Number(price), purpose, property_type, address,
         Number(city_id), Number(bedrooms), Number(bathrooms),
-        Number(area), area_unit
+        Number(area), area_unit, user_id
     ];
 
     db.query(sql, values, (err, result) => {
@@ -131,7 +169,7 @@ app.post('/properties', (req, res) => {
 });
 
 // SAVE PROPERTY AMENITIES
-app.post('/properties/:id/amenities', (req, res) => {
+app.post('/properties/:id/amenities', authenticateToken, authorizeRoles('admin', 'agent'), (req, res) => {
     const propertyId = req.params.id;
     const { amenities } = req.body;
 
@@ -156,7 +194,7 @@ app.post('/properties/:id/amenities', (req, res) => {
 });
 
 // UPDATE PROPERTY AMENITIES
-app.put('/properties/:id/amenities', (req, res) => {
+app.put('/properties/:id/amenities', authenticateToken, authorizeRoles('admin', 'agent'), (req, res) => {
     const propertyId = req.params.id;
     const { amenities } = req.body;
 
@@ -202,7 +240,7 @@ app.get('/properties/:id/amenities', (req, res) => {
     );
 });
 // UPLOAD PROPERTY IMAGES WITH LABELS
-app.post('/properties/:id/images', upload.array('images', 10), (req, res) => {
+app.post('/properties/:id/images', authenticateToken, authorizeRoles('admin', 'agent'), upload.array('images', 10), (req, res) => {
     const propertyId = req.params.id;
 
     if (!req.files || req.files.length === 0) {
@@ -252,7 +290,7 @@ app.get('/properties/:id/images', (req, res) => {
 });
 
 // DELETE PROPERTY IMAGE
-app.delete('/property-images/:id', (req, res) => {
+app.delete('/property-images/:id', authenticateToken, authorizeRoles('admin', 'agent'), (req, res) => {
     db.query(
         'DELETE FROM property_images WHERE id = ?',
         [req.params.id],
@@ -294,15 +332,25 @@ app.post('/login', (req, res) => {
                 return res.status(401).json({ message: 'Incorrect password.' });
             }
 
-            res.json({
-                message: 'Login successful!',
-                user: {
-                    id: user.id,
-                    name: user.name,
-                    email: user.email,
-                    role: user.role
-                }
-            });
+           const token = jwt.sign(
+    {
+        id: user.id,
+        role: user.role
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: '1d' }
+);
+
+res.json({
+    message: 'Login successful!',
+    token: token,
+    user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+    }
+});
         });
     });
 });
@@ -346,7 +394,7 @@ app.post('/reset-password', (req, res) => {
     });
 });
 // DELETE PROPERTY ROUTE
-app.delete('/properties/:id', (req, res) => {
+app.delete('/properties/:id', authenticateToken, authorizeRoles('admin', 'agent'), (req, res) => {
     const propertyId = req.params.id;
 
     db.query(
@@ -393,7 +441,7 @@ app.delete('/properties/:id', (req, res) => {
 });
 
 // UPDATE PROPERTY ROUTE
-app.put('/properties/:id', (req, res) => {
+app.put('/properties/:id', authenticateToken, authorizeRoles('admin', 'agent'), (req, res) => {
     const propertyId = req.params.id;
 
     const {
@@ -442,19 +490,58 @@ app.get('/properties/:id', (req, res) => {
 
 // GET ALL PROPERTIES
 app.get('/properties', (req, res) => {
-    db.query('SELECT * FROM properties', (err, result) => {
-        if (err) return res.status(500).json({ error: err.message });
+    const { purpose, location, property_type, price, beds } = req.query;
+
+    let sql = 'SELECT * FROM properties WHERE 1=1';
+    let values = [];
+
+    if (purpose) {
+        sql += ' AND purpose = ?';
+        values.push(purpose);
+    }
+
+    if (location) {
+        sql += ' AND address LIKE ?';
+        values.push(`%${location}%`);
+    }
+
+    if (property_type) {
+        sql += ' AND property_type = ?';
+        values.push(property_type);
+    }
+    if (beds) {
+    if (beds === '5') {
+        sql += ' AND bedrooms >= 5';
+    } else {
+        sql += ' AND bedrooms = ?';
+        values.push(Number(beds));
+    }
+}
+
+    if (price === 'under') {
+        sql += ' AND price < 10000000';
+    } else if (price === 'middle') {
+        sql += ' AND price BETWEEN 10000000 AND 50000000';
+    } else if (price === 'above') {
+        sql += ' AND price > 50000000';
+    }
+
+    db.query(sql, values, (err, result) => {
+        if (err) {
+            return res.status(500).json({ error: err.message });
+        }
+
         res.json(result);
     });
 });
-
 // ADD PROPERTY TO FAVORITES
-app.post('/favourites', (req, res) => {
-    const { user_id, property_id } = req.body;
+app.post('/favourites', authenticateToken, (req, res) => {
+    const user_id = req.user.id;
+    const { property_id } = req.body;
 
-    if (!user_id || !property_id) {
+    if (!property_id) {
         return res.status(400).json({
-            message: 'User ID and Property ID are required.'
+            message: 'Property ID is required.'
         });
     }
 
@@ -484,7 +571,14 @@ app.post('/favourites', (req, res) => {
 });
 
 // GET USER FAVORITES
-app.get('/favourites/:userId', (req, res) => {
+app.get('/favourites/:userId', authenticateToken, (req, res) => {
+
+    if (String(req.user.id) !== String(req.params.userId)) {
+        return res.status(403).json({
+            message: 'You can only access your own favorites.'
+        });
+    }
+
     const sql = `
         SELECT properties.*
         FROM favourites
@@ -492,17 +586,24 @@ app.get('/favourites/:userId', (req, res) => {
         WHERE favourites.user_id = ?
     `;
 
-    db.query(sql, [req.params.userId], (err, result) => {
+    db.query(sql, [req.user.id], (err, result) => {
         if (err) return res.status(500).json({ error: err.message });
         res.json(result);
     });
 });
 
 // REMOVE PROPERTY FROM FAVORITES
-app.delete('/favourites/:userId/:propertyId', (req, res) => {
+app.delete('/favourites/:userId/:propertyId', authenticateToken, (req, res) => {
+
+    if (String(req.user.id) !== String(req.params.userId)) {
+        return res.status(403).json({
+            message: 'You can only remove your own favorites.'
+        });
+    }
+
     db.query(
         'DELETE FROM favourites WHERE user_id = ? AND property_id = ?',
-        [req.params.userId, req.params.propertyId],
+        [req.user.id, req.params.propertyId],
         (err) => {
             if (err) return res.status(500).json({ error: err.message });
 
@@ -510,58 +611,133 @@ app.delete('/favourites/:userId/:propertyId', (req, res) => {
         }
     );
 });
-// GET FAVORITES
-app.get('/favourites/:userId', (req, res) => {
-    const userId = req.params.userId;
+// BUYER: SEND INQUIRY
+app.post('/inquiries', authenticateToken, (req, res) => {
+    const { property_id, message } = req.body;
+
+    if (!property_id || !message) {
+        return res.status(400).json({
+            message: 'Property ID and message are required.'
+        });
+    }
 
     const sql = `
-        SELECT p.*, f.id AS favourite_id
-        FROM favourites f
-        JOIN properties p ON f.property_id = p.id
-        WHERE f.user_id = ?
+        INSERT INTO inquiries (user_id, property_id, message, status)
+        VALUES (?, ?, ?, 'Pending')
     `;
 
-    db.query(sql, [userId], (err, results) => {
+    db.query(sql, [req.user.id, property_id, message], (err, result) => {
+        if (err) return res.status(500).json({ error: err.message });
+
+        res.json({ message: 'Inquiry sent successfully!' });
+    });
+});
+
+
+// BUYER: VIEW OWN INQUIRIES
+app.get('/inquiries/my', authenticateToken, (req, res) => {
+    const sql = `
+        SELECT inquiries.*, properties.title AS property_title
+        FROM inquiries
+        JOIN properties ON inquiries.property_id = properties.id
+        WHERE inquiries.user_id = ?
+        ORDER BY inquiries.id DESC
+    `;
+
+    db.query(sql, [req.user.id], (err, result) => {
+        if (err) return res.status(500).json({ error: err.message });
+        res.json(result);
+    });
+});
+
+
+// AGENT: VIEW INQUIRIES
+app.get('/inquiries/agent', authenticateToken, authorizeRoles('agent', 'admin'), (req, res) => {
+    const sql = `
+        SELECT inquiries.*, properties.title AS property_title,
+        users.name AS buyer_name, users.email AS buyer_email
+        FROM inquiries
+        JOIN properties ON inquiries.property_id = properties.id
+        JOIN users ON inquiries.user_id = users.id
+        ORDER BY inquiries.id DESC
+    `;
+
+    db.query(sql, (err, result) => {
+        if (err) return res.status(500).json({ error: err.message });
+        res.json(result);
+    });
+});
+
+
+// AGENT: REPLY TO INQUIRY
+app.put('/inquiries/:id/reply', authenticateToken, authorizeRoles('agent', 'admin'), (req, res) => {
+    const { reply } = req.body;
+
+    if (!reply) {
+        return res.status(400).json({ message: 'Reply is required.' });
+    }
+
+    db.query(
+        'UPDATE inquiries SET reply = ?, status = ? WHERE id = ?',
+        [reply, 'Replied', req.params.id],
+        (err, result) => {
+            if (err) return res.status(500).json({ error: err.message });
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({ message: 'Inquiry not found.' });
+            }
+
+            res.json({ message: 'Reply sent successfully!' });
+        }
+    );
+});
+// AGENT: VIEW MY LISTINGS
+app.get('/my-listings', authenticateToken, authorizeRoles('agent', 'admin'), (req, res) => {
+    const sql = `
+        SELECT *
+        FROM properties
+        WHERE user_id = ?
+        ORDER BY id DESC
+    `;
+
+    db.query(sql, [req.user.id], (err, results) => {
         if (err) {
-            console.log(err);
-            return res.status(500).json({ message: 'Error fetching favourites' });
+            console.log('MY LISTINGS ERROR:', err);
+            return res.status(500).json({ error: err.message });
         }
 
         res.json(results);
     });
 });
+// AGENT: UPDATE PROPERTY STATUS
+app.put('/properties/:id/status', authenticateToken, authorizeRoles('agent', 'admin'), (req, res) => {
+    const { listing_status } = req.body;
 
-// ADD FAVORITE
-app.post('/favourites', (req, res) => {
-    const { user_id, property_id } = req.body;
+    const allowedStatuses = ['Available', 'Sold', 'Rented'];
 
-    const sql = 'INSERT INTO favourites (user_id, property_id) VALUES (?, ?)';
+    if (!allowedStatuses.includes(listing_status)) {
+        return res.status(400).json({ message: 'Invalid property status.' });
+    }
 
-    db.query(sql, [user_id, property_id], (err, result) => {
+    const sql = `
+        UPDATE properties
+        SET listing_status = ?
+        WHERE id = ? AND user_id = ?
+    `;
+
+    db.query(sql, [listing_status, req.params.id, req.user.id], (err, result) => {
         if (err) {
-            console.log(err);
-            return res.status(500).json({ message: 'Error adding favourite' });
+            return res.status(500).json({ error: err.message });
         }
 
-        res.json({ message: 'Added to favourites' });
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: 'Property not found in your listings.' });
+        }
+
+        res.json({ message: 'Property status updated successfully!' });
     });
 });
 
-// REMOVE FAVORITE
-app.delete('/favourites/:userId/:propertyId', (req, res) => {
-    const { userId, propertyId } = req.params;
-
-    const sql = 'DELETE FROM favourites WHERE user_id = ? AND property_id = ?';
-
-    db.query(sql, [userId, propertyId], (err) => {
-        if (err) {
-            console.log(err);
-            return res.status(500).json({ message: 'Error removing favourite' });
-        }
-
-        res.json({ message: 'Removed from favourites' });
-    });
-});
 
 // START SERVER
 app.listen(PORT, () => {
