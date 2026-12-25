@@ -31,6 +31,8 @@ const [inquiryReply, setInquiryReply] = useState({});
   const [editingPropertyId, setEditingPropertyId] = useState(null);
   const [existingImages, setExistingImages] = useState([]);
   const [showAuth, setShowAuth] = useState(false);
+  const [welcomeStep, setWelcomeStep] = useState('welcome');
+const [selectedLoginRole, setSelectedLoginRole] = useState('');
   const [authMode, setAuthMode] = useState('login');
   const [currentUser, setCurrentUser] = useState(null);
   const [favoriteProperties, setFavoriteProperties] = useState([]);
@@ -715,6 +717,22 @@ body: formData
       if (!response.ok) {
         throw new Error(data.message || 'Authentication failed.');
       }
+      // VERIFY SELECTED LOGIN ROLE
+if (authMode === 'login') {
+  const actualRole = String(data.user?.role || 'user').toLowerCase();
+
+  const expectedRole = selectedLoginRole.toLowerCase();
+
+  const normalizedRole = actualRole === 'buyer'
+    ? 'user'
+    : actualRole;
+
+  if (normalizedRole !== expectedRole) {
+    throw new Error(
+      `This account is not registered as ${expectedRole}. Please select your correct role.`
+    );
+  }
+}
 
       if (authMode === 'reset') {
   setAuthMode('login');
@@ -818,6 +836,64 @@ const loadCompare = async () => {
     setShowForm(false);
     resetPropertyForm();
   };
+  if (welcomeStep === 'welcome') {
+  return (
+    <div className="welcome-screen">
+      <div className="welcome-content">
+        <h1>⌂ Nestora</h1>
+        <p>Smart Choice. Better Living.</p>
+        <h2>Welcome to Nestora</h2>
+        <p>Find your dream property with confidence.</p>
+
+        <button onClick={() => setWelcomeStep('roles')}>
+          Get Started
+        </button>
+      </div>
+    </div>
+  );
+}
+if (welcomeStep === 'roles') {
+  return (
+    <div className="welcome-screen">
+      <div className="welcome-content">
+        <h1>⌂ Nestora</h1>
+        <h2>Select Your Role</h2>
+        <p>Choose how you want to continue.</p>
+
+        <button onClick={() => {
+          setSelectedLoginRole('user');
+          setWelcomeStep('login');
+          setAuthMode('login');
+          setShowAuth(true);
+        }}>
+          Continue as Buyer
+        </button>
+
+        <button onClick={() => {
+          setSelectedLoginRole('agent');
+          setWelcomeStep('login');
+          setAuthMode('login');
+          setShowAuth(true);
+        }}>
+          Continue as Agent
+        </button>
+
+        <button onClick={() => {
+          setSelectedLoginRole('admin');
+          setWelcomeStep('login');
+          setAuthMode('login');
+          setShowAuth(true);
+        }}>
+          Continue as Admin
+        </button>
+
+        <button onClick={() => setWelcomeStep('welcome')}>
+          Back
+        </button>
+      </div>
+    </div>
+  );
+}
 
  return (
   <Routes>
@@ -981,12 +1057,16 @@ const loadCompare = async () => {
         <div className="auth-overlay">
           <div className="auth-box">
             <button
-              type="button"
-              className="auth-close"
-              onClick={() => setShowAuth(false)}
-            >
-              ×
-            </button>
+  type="button"
+  className="auth-close"
+  onClick={() => {
+    setShowAuth(false);
+    setWelcomeStep('roles');
+    setSelectedLoginRole('');
+  }}
+>
+  ← Back
+</button>
 
             <h2>
               {authMode === 'signup'

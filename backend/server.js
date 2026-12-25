@@ -256,11 +256,10 @@ app.post('/reset-password', (req, res) => {
     }
 
     bcrypt.hash(newPassword, 10, (err, hashedPassword) => {
-        if (err) {
-            return res.status(500).json({
-                message: 'Password encryption failed.'
-            });
-        }
+       if (err) {
+    console.error('LOGIN DATABASE ERROR:', err);
+    return res.status(500).json({ message: 'Database error.' });
+}
 
         db.query(
             'UPDATE users SET password = ? WHERE email = ?',

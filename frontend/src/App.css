@@ -1690,5 +1690,164 @@ footer {
 .property-info > button:active {
   transform: scale(0.98);
 }
+/* WELCOME SCREEN */
 
+.welcome-screen {
+  min-height: 100vh;
+  width: 100%;
+  background: linear-gradient(
+    135deg,
+    #071d3b,
+    #102f55,
+    #071d3b
+  );
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 25px;
+}
 
+.welcome-content {
+  width: 100%;
+  max-width: 550px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(230, 182, 79, 0.4);
+  border-radius: 22px;
+  padding: 55px 35px;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.3);
+}
+
+.welcome-content h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: 48px;
+  color: #e6b64f;
+  margin-bottom: 5px;
+}
+
+.welcome-content h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 32px;
+  color: white;
+  margin: 30px 0 12px;
+}
+
+.welcome-content p {
+  color: #e5e9ef;
+  font-size: 15px;
+  margin-bottom: 20px;
+}
+
+.welcome-content button {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin: 15px auto;
+  padding: 14px 20px;
+  border: 2px solid #e6b64f;
+  border-radius: 30px;
+  background: #e6b64f;
+  color: #071d3b;
+  font-family: 'Poppins', sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.3s ease;
+}
+
+.welcome-content button:hover {
+  background: transparent;
+  color: #e6b64f;
+  transform: translateY(-3px);
+}
+
+/* MOBILE RESPONSIVENESS */
+
+@media (max-width: 600px) {
+  .welcome-content {
+    padding: 40px 20px;
+  }
+
+  .welcome-content h1 {
+    font-size: 38px;
+  }
+
+  .welcome-content h2 {
+    font-size: 26px;
+  }
+}
+/* PREMIUM WELCOME ANIMATIONS */
+
+@keyframes logoReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.65) rotate(-8deg);
+    filter: blur(8px);
+  }
+  70% {
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes textReveal {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes buttonReveal {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.welcome-content h1 {
+  animation: logoReveal 1s cubic-bezier(.2,.8,.2,1) both;
+  text-shadow: 0 0 22px rgba(230, 182, 79, 0.35);
+}
+
+.welcome-content h2 {
+  animation: textReveal 1s ease 0.25s both;
+}
+
+.welcome-content p {
+  animation: textReveal 1s ease 0.4s both;
+}
+
+.welcome-content button {
+  animation: buttonReveal 0.8s ease 0.55s both;
+}
+/* STYLISH BACK BUTTON */
+
+.auth-close {
+  font-size: 13px !important;
+  font-weight: 600;
+  padding: 7px 14px !important;
+  border: 1px solid #e6b64f !important;
+  border-radius: 20px !important;
+  background: transparent !important;
+  color: #e6b64f !important;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.auth-close:hover {
+  background: #e6b64f !important;
+  color: #071d3b !important;
+  transform: translateX(-3px);
+}
