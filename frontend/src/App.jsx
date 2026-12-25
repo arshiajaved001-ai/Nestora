@@ -956,27 +956,46 @@ if (welcomeStep === 'roles') {
           <a href="#services" onClick={() => setMenuOpen(false)}>Services</a>
           <a href="#contact" onClick={() => setMenuOpen(false)}>Contact</a>
 
-          {currentUser ? (
-            <div className="user-menu">
-              <span>Welcome, {currentUser.name}</span>
-              <button
-                type="button"
-                className="login-btn"
-                onClick={() => {
-                  setCurrentUser(null);
-                  setFavoriteProperties([]);
-                  setShowFavorites(false);
-                  setMenuOpen(false);
-                  alert('You have logged out successfully!');
-                }}
-              >
-                Logout
-              </button>
-            </div>
+         {currentUser ? (
+  <div className="user-menu">
+    <span>Welcome, {currentUser.name}</span>
+
+    <button
+      type="button"
+      className="login-btn"
+      onClick={() => {
+        setCurrentUser(null);
+        setFavoriteProperties([]);
+        setShowFavorites(false);
+        setMenuOpen(false);
+        alert('You have logged out successfully!');
+      }}
+    >
+      Logout
+    </button>
+
+    <button
+      type="button"
+      className="role-switch-btn"
+      onClick={() => {
+        localStorage.removeItem('nestoraToken');
+
+        setCurrentUser(null);
+        setFavoriteProperties([]);
+        setShowFavorites(false);
+        setMenuOpen(false);
+        setSelectedLoginRole('');
+        setWelcomeStep('roles');
+        setShowAuth(false);
+      }}
+    >
+      Back to Roles
+    </button>
+  </div>
           ) : (
             <button
               type="button"
-              className="login-btn"
+             className="login-btn"
               onClick={() => {
                 setAuthMode('login');
                 setShowAuth(true);

@@ -1832,22 +1832,55 @@ footer {
 .welcome-content button {
   animation: buttonReveal 0.8s ease 0.55s both;
 }
-/* STYLISH BACK BUTTON */
-
-.auth-close {
-  font-size: 13px !important;
-  font-weight: 600;
-  padding: 7px 14px !important;
-  border: 1px solid #e6b64f !important;
-  border-radius: 20px !important;
-  background: transparent !important;
-  color: #e6b64f !important;
+.role-switch-btn {
+  background: transparent;
+  color: #e6b64f;
+  border: 1px solid #e6b64f;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: 0.3s ease;
+  margin-left: 6px;
 }
 
-.auth-close:hover {
-  background: #e6b64f !important;
-  color: #071d3b !important;
-  transform: translateX(-3px);
+.role-switch-btn:hover {
+  background: #e6b64f;
+  color: #071d3b;
+}
+/* Back to Roles - Mobile Navbar Fix */
+
+.user-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.role-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  width: auto;
+  padding: 8px 13px;
+  border: 1px solid #e6b64f;
+  border-radius: 20px;
+  background: transparent;
+  color: #e6b64f;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: 0.3s ease;
+  margin: 0;
+}
+
+.role-switch-btn:hover {
+  background: #e6b64f;
+  color: #071d3b;
 }
